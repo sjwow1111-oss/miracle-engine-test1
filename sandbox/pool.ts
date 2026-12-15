@@ -12,9 +12,10 @@ export function pool() {
     d: number,
     hex: number,
     r = 0.75,
+    kind = hex === iron ? 0 : 1,
   ) {
     color.setHex(hex);
-    records.push(x, y, z, w, h, d, color.r, color.g, color.b, r);
+    records.push(x, y, z, w, h, d, color.r, color.g, color.b, r, kind);
   }
   const stone = 0xb5ac94,
     iron = 0x384448,
@@ -37,6 +38,7 @@ export function pool() {
         0.49,
         tile,
         0.23 + rand() * 0.22,
+        2,
       );
     }
   for (const s of [-1, 1]) {
@@ -56,6 +58,7 @@ export function pool() {
           0.49,
           j === 6 ? teal : rand() < 0.25 ? 0x90bcb1 : 0xbacdc0,
           0.37,
+          3,
         );
     for (let z = -16; z <= 16; z += 4) {
       box(s * 10.6, 6.5, z, 0.8, 9, 0.65, stone);

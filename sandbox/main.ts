@@ -32,6 +32,12 @@ async function start() {
   resize();
   window.addEventListener("resize", resize);
   canvas.addEventListener("webglcontextrestored", invalidate);
+  function toggle(id:string, flag:{value:boolean}) {
+    const input=document.querySelector<HTMLInputElement>(id)!;
+    input.checked=flag.value;
+    input.addEventListener("change",()=>{flag.value=input.checked;invalidate()});
+  }
+  toggle("#weathering", engine.weathering);
   const buttons = document.querySelectorAll("nav button");
   buttons.forEach((button, i) =>
     button.addEventListener("click", () => {

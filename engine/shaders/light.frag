@@ -6,6 +6,7 @@ uniform mat4 lightVP;
 uniform sampler2D shadowMap;
 uniform int debugView;
 out vec4 result;
+// SURFACE
 
 float visibility(vec3 p, float bias){
   vec3 uv = (lightVP * vec4(p,1.)).xyz * .5 + .5;
@@ -23,9 +24,9 @@ float shadow(vec3 p){
 }
 
 // Dielectric GGX with Schlick Fresnel and height-correlated Smith visibility.
-vec3 brdf(vec3 albedo, float roughness, vec3 V, float nl){
+vec3 brdf(vec3 n, vec3 albedo, float roughness, vec3 V, float nl){
   vec3 H = normalize(V+sun);
-  float nv = max(dot(N,V),.001), nh = max(dot(N,H),0.);
+  float nv = max(dot(n,V),.001), nh = max(dot(n,H),0.);
   float a2 = pow(max(roughness,.12),4.);
   float d = nh*nh*(a2-1.)+1.;
   float D = a2/(3.141593*d*d);
@@ -35,12 +36,13 @@ vec3 brdf(vec3 albedo, float roughness, vec3 V, float nl){
 }
 
 void main(){
+  Surface s = surfaceAt(world,N,material);
   vec3 V = normalize(cameraPosition-world);
-  float nl = max(dot(N,sun),0.);
-  float lit = nl>0. ? shadow(world) : 0.;
+  float nl = max(dot(s.normal,sun),0.);
+  float lit = dot(N,sun)>0. ? shadow(world) : 0.;
   vec3 sky = mix(vec3(.085,.073,.06),vec3(.33,.45,.6),N.y*.5+.5);
-  vec3 color = sky*material.rgb;
-  if(lit>0.) color += brdf(material.rgb,material.a,V,nl)*vec3(6.,4.9,3.3)*nl*lit;
+  vec3 color = sky*s.albedo;
+  if(lit>0.) color += brdf(s.normal,s.albedo,s.roughness,V,nl)*vec3(6.,4.9,3.3)*nl*lit;
   float distanceToEye = length(cameraPosition-world);
   float transmittance = exp(-.013*distanceToEye);
   float shafts = 0.;
@@ -48,7 +50,7 @@ void main(){
   for(int i=0;i<20;i++)
     shafts += visibility(mix(cameraPosition,world,(float(i)+jitter)*.05),.0001);
   color = mix(vec3(.105,.14,.19)+shafts*.05*vec3(.95,.72,.44),color,transmittance);
-  if(debugView==1) color = N*.5+.5;
+  if(debugView==1) color = s.normal*.5+.5;
   if(debugView==2) color = vec3(lit);
   result=vec4(color,1.);
 }

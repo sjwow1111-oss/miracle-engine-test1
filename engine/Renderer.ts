@@ -1,12 +1,16 @@
 import * as T from "three";
 import { Batch } from "./Batch";
 import vertexShader from "./shaders/box.vert?raw";
-import fragmentShader from "./shaders/light.frag?raw";
+import {surfaceNoise} from "./Noise";
+import surface from "./shaders/surface.glsl?raw";
+import lighting from "./shaders/light.frag?raw";
 import output from "./shaders/output.frag?raw";
 
 export class Renderer {
   readonly gpu: T.WebGLRenderer;
   readonly hdr: boolean;
+  readonly weathering = {value:true};
+  private readonly noise = surfaceNoise();
   readonly debug = { value: 0 };
   private readonly frame: T.WebGLRenderTarget;
   private readonly depth = new T.WebGLRenderTarget(2048, 2048, {
@@ -49,8 +53,9 @@ export class Renderer {
       new T.RawShaderMaterial({
         glslVersion: T.GLSL3,
         vertexShader,
-        fragmentShader,
+        fragmentShader: lighting.replace("// SURFACE",surface),
         uniforms: {
+          noiseMap:{value:this.noise}, weathering:this.weathering,
           sun: { value: this.sun.position.clone().normalize() },
           lightVP: { value: lightVP },
           shadowMap: { value: this.depth.depthTexture },
@@ -127,6 +132,7 @@ export class Renderer {
     this.quad.material.dispose();
     this.depthMaterial.dispose();
     this.frame.dispose();
+    this.noise.dispose();
     this.depth.dispose();
     this.gpu.dispose();
   }

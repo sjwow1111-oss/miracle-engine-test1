@@ -1,8 +1,8 @@
-// ABI: center.xyz, size.xyz, linear albedo.rgb, roughness.
+// ABI: center.xyz, size.xyz, linear albedo.rgb, roughness, material kind.
 struct Box {
-    float center[3], size[3], color[3], roughness;
+    float center[3], size[3], color[3], roughness, kind;
 };
-static_assert(sizeof(Box) == 40);
+static_assert(sizeof(Box) == 44);
 constexpr int limit = 65536;
 static Box source[limit], visible[limit];
 static float planes[6][4];

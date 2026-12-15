@@ -13,16 +13,16 @@ test("rejects out of bounds lengths", () => {
 });
 test("keeps touching boxes, rejects all six outside cases and compacts in order", () => {
   const planes = view(api.frustum(), 24);
-  const data = view(api.input(), 80);
+  const data = view(api.input(), 88);
   for (let i = 0; i < 6; i++) {
     const axis = i >> 1,
       sign = i % 2 ? -1 : 1;
     planes[i * 4 + axis] = sign;
     planes[i * 4 + 3] = 1;
-    data[i * 10 + axis] = -sign * 2;
+    data[i * 11 + axis] = -sign * 2;
   }
-  data.set([2, 0, 0, 2, 1, 1, 0, 0, 0, 0.25], 60);
-  data.set([0, 0, 0, 1, 1, 1, 1, 1, 1, 1], 70);
+  data.set([2, 0, 0, 2, 1, 1, 0, 0, 0, 0.25, 2], 66);
+  data.set([0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 3], 77);
   assert.equal(api.cull(8), 2);
-  assert.deepEqual(view(api.output(), 20), data.slice(60));
+  assert.deepEqual(view(api.output(), 22), data.slice(66));
 });

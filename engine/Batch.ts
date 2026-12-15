@@ -10,7 +10,7 @@ interface Visibility extends WebAssembly.Exports {
   cull(count: number): number;
 }
 
-const stride = 10;
+const stride = 11;
 
 export class Batch {
   static async create(records: number[]) {
@@ -59,6 +59,7 @@ export class Batch {
     attribute("center", 3, 0);
     attribute("extent", 3, 3);
     attribute("surface", 4, 6);
+    attribute("kind",1,10);
   }
 
   update(camera: T.Camera) {

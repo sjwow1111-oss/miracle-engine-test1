@@ -2,10 +2,14 @@
 // Each tile contains 12 x 17 probe positions on the XZ plane, spaced 2 m apart.
 const vec2 grid = vec2(12.,17.);
 const vec3 origin = vec3(-11.,0.,-16.);
-const vec3 radiance = vec3(6.,4.9,3.3);
+const vec3 radiance = vec3(9.,6.25,3.24);
 
 float axisIndex(vec3 n){
-  return dot(abs(n),vec3(0.,2.,4.)) + step(dot(n,vec3(1.)),0.);
+  // Choose the dominant signed axis for curved and sloped surfaces.
+  vec3 a = abs(n);
+  if(a.x>=max(a.y,a.z)) return n.x>0. ? 0. : 1.;
+  if(a.y>=a.z) return n.y>0. ? 2. : 3.;
+  return n.z>0. ? 4. : 5.;
 }
 
 vec3 axisNormal(float id){

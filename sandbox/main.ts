@@ -1,3 +1,4 @@
+import { poolProps } from "./PoolProps";
 import { PerspectiveCamera } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { Renderer } from "../engine/Renderer";
@@ -8,11 +9,11 @@ const stats = document.querySelector("small")!;
 async function start() {
   const canvas = document.querySelector("canvas")!;
   const batch = await Batch.create(pool());
-  const engine = new Renderer(canvas, batch);
+  const engine = new Renderer(canvas, batch, poolProps());
   const camera = new PerspectiveCamera(64, 1, 0.08, 120);
-  camera.position.set(-3.8, 3.45, 11.7);
+  camera.position.set(2.83, 3.27, 12.41);
   const controls = new OrbitControls(camera, canvas);
-  controls.target.set(1.6, 1.65, -5);
+  controls.target.set(-2.52, 2.76, -4.4);
   controls.maxDistance = 30;
   controls.minDistance = 0.5;
   controls.enableDamping = true;
@@ -53,9 +54,28 @@ async function start() {
       invalidate();
     }),
   );
-  document
-    .querySelector("#home")!
-    .addEventListener("click", () => controls.reset());
+  const menu = document.querySelector("select")!;
+  const views = [
+    [2.83, 3.27, 12.41, -2.52, 2.76, -4.4],
+    [-1.56, 2.19, 4.65, -6.8, 1.45, 3.77],
+    [-5.14, 2.75, 8.23, -8.3, 3.58, 5.16],
+    [3.94, 1.42, -3.32, -0.73, 4.26, -14.2],
+  ];
+  function changeView() {
+    const v = views[menu.selectedIndex];
+    controls.enableDamping = false;
+    controls.update();
+    camera.position.fromArray(v);
+    controls.target.fromArray(v, 3);
+    controls.update();
+    controls.enableDamping = true;
+    invalidate();
+  }
+  menu.addEventListener("change", changeView);
+  document.querySelector("#home")!.addEventListener("click", () => {
+    menu.selectedIndex = 0;
+    changeView();
+  });
   engine.gpu.setAnimationLoop(() => {
     controls.update();
     if (!dirty || engine.gpu.getContext().isContextLost()) return;
@@ -63,7 +83,7 @@ async function start() {
     const visible = engine.draw(camera);
     stats.textContent = [
       engine.hdr ? "HDR" : "LDR",
-      visible + "/" + batch.count + " visible",
+      visible + "/" + batch.count + " boxes",
       engine.gpu.info.render.calls + " draws",
     ].join("  ·  ");
   });

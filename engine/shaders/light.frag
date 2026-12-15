@@ -54,7 +54,7 @@ void main(){
   }
   float nl = max(dot(s.normal,sun),0.);
   float lit = dot(N,sun)>0. ? shadow(world) : 0.;
-  vec3 sky = mix(vec3(.035,.034,.032),vec3(.21,.29,.41),N.y*.5+.5);
+  vec3 sky = mix(vec3(.039,.035,.032),vec3(.176,.209,.265),N.y*.5+.5);
   vec3 bounce = gi ? bounceAt(atlas,world,N)*s.albedo : vec3(0.);
   if(debugView!=0){
     // Amplify only the isolated bounce view to reveal dim contributions.
@@ -65,6 +65,18 @@ void main(){
   }
   vec3 color = sky*s.albedo+bounce;
   if(lit>0.) color += brdf(s.normal,s.albedo,s.roughness,V,nl)*radiance*nl*lit;
+  // Analytic window highlights on worn steel. Broaden the frame edges
+  // with roughness and suppress the highlight on oxidized patches.
+  if(category==4){
+    vec3 ray=reflect(-V,s.normal);
+    vec2 hit=world.yz+ray.yz*(11.-world.x*sign(ray.x))/max(.01,abs(ray.x));
+    float edge=abs(mod(hit.y, .55)-.275);
+    float glass=smoothstep(3.8,4.4,hit.x)*(1.-smoothstep(7.5,9.,hit.x))
+                *(1.-smoothstep(1.42,1.91,abs(mod(hit.y,4.)-2.)));
+    float F=.13+.87*pow(1.-clamp(dot(V,s.normal),0.,1.),5.);
+    color+=vec3(1.6,1.29,.92)*glass*(1.-smoothstep(.2,.29,edge)*.64)
+          * F*(1.-smoothstep(.28,.74,s.roughness));
+  }
   // Skip fog in the virtual view. The main pass applies fog up to the water.
   if(mirrorPass){
     result = vec4(color,1.);
@@ -78,11 +90,13 @@ void main(){
     color = mix(color,texture(reflected,uv).rgb,film*F);
   }
   float distanceToEye = length(cameraPosition-world);
-  float transmittance = exp(-.013*distanceToEye);
+  float transmittance = exp(-.011*distanceToEye);
   float shafts = 0.;
-  float jitter = fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
+  float jitter = texelFetch(noiseMap,ivec2(gl_FragCoord.xy)%256,0).r;
   for(int i=0;i<20;i++)
     shafts += visibility(mix(cameraPosition,world,(float(i)+jitter)*.05),.0001);
-  color = mix(vec3(.105,.14,.19)+shafts*.05*vec3(.95,.72,.44),color,transmittance);
-  result=vec4(color,1.);
+  color = mix(vec3(.043,.044,.049),color,transmittance);
+  // Keep the scattered sunlight separate so its sampling noise can be
+  // filtered without blurring the actual surfaces or their reflections.
+  result=vec4(color,shafts*.05*(1.-transmittance));
 }

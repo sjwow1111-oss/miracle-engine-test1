@@ -34,7 +34,10 @@ def check(browser, ldr=False):
         print(name, stats.inner_text(),flush=True)
         if os.getenv("CAPTURES"):
             image.save(Path(os.environ["CAPTURES"]) / (name+".png"))
-        return image.crop((0,72,800,405))
+        # Exclude both UI gradients, including wrapped controls.
+        top, bottom = page.evaluate("""() => [Math.ceil(document.querySelector("header").getBoundingClientRect().bottom), Math.floor(document.querySelector("footer").getBoundingClientRect().top)]""")
+        assert bottom > top
+        return image.crop((0,top,image.width,bottom))
 
     initial = capture("ldr" if ldr else "full")
     if ldr:
@@ -43,10 +46,10 @@ def check(browser, ldr=False):
         page.close()
         return
 
-    assert "5 draws" in stats.inner_text()
+    assert "8 draws" in stats.inner_text()
     page.locator("#gi").uncheck()
     wet = capture("wet")
-    assert "3 draws" in stats.inner_text()
+    assert "5 draws" in stats.inner_text()
     page.locator("#wet").uncheck()
     dry = capture("dry")
     page.locator("#weathering").uncheck()
@@ -61,12 +64,18 @@ def check(browser, ldr=False):
     for view in ("법선","그림자","간접광 보기"):
         page.get_by_role("button",name=view,exact=True).click()
         image = capture(view)
-        assert "2 draws" in stats.inner_text()
+        assert "3 draws" in stats.inner_text()
         assert ImageStat.Stat(image).stddev[0]>2
     page.locator("#gi").uncheck()
     assert capture("no-bounce").getbbox() is None
     page.locator("#gi").check()
     page.get_by_role("button",name="조명",exact=True).click()
+    for i in range(1,4):
+        page.locator("select").select_option(index=i)
+        assert delta(initial,capture("view"+str(i)))>4
+        assert "5 draws" in stats.inner_text()
+    page.get_by_role("button",name="시점 초기화").click()
+    assert delta(initial,capture("home")) < .2
     page.mouse.move(410,240)
     page.mouse.wheel(0,-400)
     assert delta(initial,capture("moved"))>2

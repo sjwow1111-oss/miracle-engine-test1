@@ -1,6 +1,7 @@
 import { Reflection } from "./Reflection";
 import * as T from "three";
 import { Batch } from "./Batch";
+import propVertex from "./shaders/props.vert?raw";
 import vertexShader from "./shaders/box.vert?raw";
 import { surfaceNoise } from "./Noise";
 import surface from "./shaders/surface.glsl?raw";
@@ -12,6 +13,9 @@ import output from "./shaders/output.frag?raw";
 const screenVertex =
   "in vec3 position; in vec2 uv; out vec2 uv0; void main(){uv0=uv; gl_Position=vec4(position,1.);}";
 export class Renderer {
+  private readonly scene = new T.Scene();
+  private readonly props: T.Mesh<T.BufferGeometry, T.RawShaderMaterial>;
+  private readonly propDepth: T.RawShaderMaterial;
   readonly gi = { value: true };
   private readonly atlas: T.WebGLRenderTarget;
   private readonly gather: T.Mesh<T.PlaneGeometry, T.RawShaderMaterial>;
@@ -63,16 +67,18 @@ export class Renderer {
   constructor(
     canvas: HTMLCanvasElement,
     readonly batch: Batch,
+    assets: T.BufferGeometry,
   ) {
     this.gpu = new T.WebGLRenderer({ canvas });
     this.gpu.info.autoReset = false;
     this.gpu.setClearColor(0xfff5d4);
     this.hdr = this.gpu.extensions.has("EXT_color_buffer_float");
     this.frame = new T.WebGLRenderTarget(1, 1, {
+      depthTexture: new T.DepthTexture(1, 1, T.UnsignedIntType),
       type: this.hdr ? T.HalfFloatType : T.UnsignedByteType,
     });
     this.reflection = new Reflection(this.frame.texture.type);
-    this.sun.position.set(-30, 21, -12);
+    this.sun.position.set(-30, 14.1, -18);
     this.sun.lookAt(0, 0, 0);
     this.sun.updateMatrixWorld();
     const lightVP = new T.Matrix4().multiplyMatrices(
@@ -127,6 +133,16 @@ export class Renderer {
       }),
     );
     this.mesh.frustumCulled = false;
+    const assetMaterial = (source: T.RawShaderMaterial) =>
+      new T.RawShaderMaterial({
+        glslVersion: T.GLSL3,
+        vertexShader: propVertex,
+        fragmentShader: source.fragmentShader,
+        uniforms: source.uniforms,
+      });
+    this.props = new T.Mesh(assets, assetMaterial(this.mesh.material));
+    this.propDepth = assetMaterial(this.depthMaterial);
+    this.scene.add(this.mesh, this.props);
     this.quad = new T.Mesh(
       new T.PlaneGeometry(2, 2),
       new T.RawShaderMaterial({
@@ -137,6 +153,11 @@ export class Renderer {
         fragmentShader: output,
         uniforms: {
           frame: { value: this.frame.texture },
+          depth: { value: this.frame.depthTexture },
+          noiseMap: { value: this.noise },
+          inverseProjection: { value: new T.Matrix4() },
+          cameraWorld: { value: new T.Matrix4() },
+          sun: { value: this.sun.position.clone().normalize() },
           hdr: { value: this.hdr },
           debugView: this.debug,
         },
@@ -176,10 +197,13 @@ export class Renderer {
       // Cull from the light's viewpoint so offscreen objects can cast shadows.
       this.batch.update(this.sun);
       const material = this.mesh.material;
+      const propMaterial = this.props.material;
+      this.props.material = this.propDepth;
       this.mesh.material = this.depthMaterial;
       this.gpu.setRenderTarget(this.depth);
-      this.gpu.render(this.mesh, this.sun);
+      this.gpu.render(this.scene, this.sun);
       this.mesh.material = material;
+      this.props.material = propMaterial;
       this.shadowDirty = false;
       this.probesDirty = true;
     }
@@ -205,15 +229,19 @@ export class Renderer {
       this.gpu.setRenderTarget(mirror.target);
       this.gpu.setClearColor(0xfff5d4);
       this.mirrorPass.value = true;
-      this.gpu.render(this.mesh, mirror.camera);
+      this.gpu.render(this.scene, mirror.camera);
       this.mirrorPass.value = false;
       this.reflected.value = mirror.target.texture;
     }
     const visible = this.batch.update(camera);
     this.gpu.setRenderTarget(this.frame);
-    this.gpu.setClearColor(this.debug.value ? 0 : 0xfff5d4);
-    this.gpu.render(this.mesh, camera);
+    this.gpu.setClearColor(this.debug.value ? 0 : 0xfff5d4, 0);
+    this.gpu.render(this.scene, camera);
     this.gpu.setRenderTarget(null);
+    this.quad.material.uniforms.inverseProjection.value.copy(
+      camera.projectionMatrixInverse,
+    );
+    this.quad.material.uniforms.cameraWorld.value.copy(camera.matrixWorld);
     this.gpu.render(this.quad, camera);
     return visible;
   }
@@ -223,6 +251,9 @@ export class Renderer {
       "webglcontextrestored",
       this.invalidate,
     );
+    this.props.geometry.dispose();
+    this.props.material.dispose();
+    this.propDepth.dispose();
     this.mesh.geometry.dispose();
     this.mesh.material.dispose();
     this.quad.geometry.dispose();

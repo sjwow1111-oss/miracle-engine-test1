@@ -14,9 +14,28 @@ vec4 grain(vec2 p) {
 }
 
 Surface surfaceAt(vec3 p, vec3 face, vec4 base) {
+  face = normalize(face);
   Surface s = Surface(base.rgb,face,base.a);
   if(!weathering || category==0) return s;
 
+  if(category>=4){
+    vec2 st=vec2(p.x+.73*p.z,p.y+.41*p.x-.27*p.z);
+    vec4 grit=grain(st*81.);
+    float wear=grain(st*6.).x*.44+grain(st*19.).y*.27+grit.z*.29;
+    if(category==4){
+      float joint=exp(-abs(p.y-2.065)*16.)+exp(-abs(p.y-.25)*13.);
+      float rust=smoothstep(.53,.68,wear+.15*joint);
+      s.albedo=mix(base.rgb*(.58+.52*grit.x),vec3(.245,.066,.014)*(.32+grit.a),rust);
+      s.roughness=mix(.27,.93,rust);
+    } else if(category==5){
+      float fibre=grain(vec2((p.x+p.y)*125.,p.z*2.)).b;
+      s.albedo*= (.48+.68*fibre)*(.48+.74*wear);
+    } else {
+      s.albedo *= .47+.84*wear;
+    }
+    s.normal=normalize(face+(grit.xyz-.5)*.09);
+    return s;
+  }
   vec3 u = abs(face.x)>.5 ? vec3(0,0,1) : vec3(1,0,0);
   vec3 v = abs(face.y)>.5 ? vec3(0,0,1) : vec3(0,1,0);
   vec2 uv = vec2(dot(p,u),dot(p,v));
@@ -39,7 +58,9 @@ Surface surfaceAt(vec3 p, vec3 face, vec4 base) {
     vec2 bevel = 1.-smoothstep(vec2(0.),vec2(.012),edge);
     float rim = max(bevel.x,bevel.y);
     float waterline = category==3 ? .38*exp(-abs(p.y-.58)*6.) : 0.;
-    float dirt = clamp(.74*stain+.36*rim+waterline,0.,1.);
+    float grime = category==3 ? .86*exp(-max(0.,p.y-.27*patchiness)*4.) :
+      .8*smoothstep(4.6,6.95,abs(p.x)+1.3*(patchiness-.4));
+    float dirt = clamp(.85*stain+.4*rim+waterline+grime,0.,1.);
     s.albedo *= mix(vec3(.91,.96,.98),vec3(.15,.135,.072),dirt)
               * (.87+.18*pores.a);
     s.roughness = mix(base.a,.9,dirt);

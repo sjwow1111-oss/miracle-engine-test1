@@ -43,6 +43,7 @@
       font: 12px monospace;
       margin-left: auto;
     }
+    select,
     button {
       pointer-events: auto;
       border: 1px solid #fff6;
@@ -120,7 +121,14 @@
   </style>
   <canvas></canvas>
   <header>
-    <strong>MIRACLE</strong> Pool study / 02 <small>Loading WASM…</small>
+    <strong>MIRACLE</strong> Pool study / 03
+    <select aria-label="카메라 위치">
+      <option>수영장 전경</option>
+      <option>풀 안쪽</option>
+      <option>안전요원석</option>
+      <option>다이빙대</option>
+    </select>
+    <small>Loading WASM…</small>
   </header>
   <footer>
     <div class="features">

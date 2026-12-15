@@ -1,100 +1,163 @@
-import { poolProps } from "./PoolProps";
-import { PerspectiveCamera } from "three";
-import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { Renderer } from "../engine/Renderer";
 import { Batch } from "../engine/Batch";
+import { world } from "./World";
 import { pool } from "./pool";
+import { Ambience } from "./Ambience";
+import { Walker } from "./Explore";
+import { places } from "./Layout";
 
-const stats = document.querySelector("small")!;
+const $ = <E extends HTMLElement = HTMLElement>(id: string) =>
+  document.getElementById(id) as E;
 async function start() {
   const canvas = document.querySelector("canvas")!;
   const batch = await Batch.create(pool());
-  const engine = new Renderer(canvas, batch, poolProps());
-  const camera = new PerspectiveCamera(64, 1, 0.08, 120);
-  camera.position.set(2.83, 3.27, 12.41);
-  const controls = new OrbitControls(camera, canvas);
-  controls.target.set(-2.52, 2.76, -4.4);
-  controls.maxDistance = 30;
-  controls.minDistance = 0.5;
-  controls.enableDamping = true;
-  controls.update();
-  controls.saveState();
-  let dirty = true;
-  function invalidate() {
+  const engine = new Renderer(canvas, batch, world());
+  const menu = $<HTMLDialogElement>("menu");
+  const stats = document.querySelector("small")!;
+  const walker = new Walker(canvas, togglePause, torch);
+  const camera = walker.camera;
+  const sound = new Ambience();
+  sound.pause(false);
+  walker.onStep = sound.step;
+  const audio = $<HTMLInputElement>("sound");
+  audio.disabled = !window.AudioContext;
+  audio.checked = false;
+  audio.onchange = () => sound.setEnabled(audio.checked);
+  const query = new URLSearchParams(location.search);
+  const still = query.has("capture");
+  const locationIndex = Number(query.get("view"));
+  walker.go(places[locationIndex] ? locationIndex : 0);
+  let dirty = true,
+    time = 0,
+    last = 0,
+    scale = 1,
+    slow = 0,
+    fast = 0;
+  const quality = $<HTMLSelectElement>("quality");
+  function resize() {
+    const w = canvas.clientWidth,
+      h = canvas.clientHeight;
+    if (!w || !h) return;
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    engine.resize(w, h, scale);
     dirty = true;
   }
-  controls.addEventListener("change", invalidate);
-  function resize() {
-    camera.aspect = canvas.clientWidth / Math.max(canvas.clientHeight, 1);
-    camera.updateProjectionMatrix();
-    engine.resize(canvas.clientWidth, canvas.clientHeight);
-    invalidate();
+  function torch() {
+    engine.torch.value = !engine.torch.value;
+    $("lamp").setAttribute("aria-pressed", String(engine.torch.value));
+    dirty = true;
   }
-  resize();
-  window.addEventListener("resize", resize);
-  canvas.addEventListener("webglcontextrestored", invalidate);
-  function toggle(id: string, flag: { value: boolean }) {
-    const input = document.querySelector<HTMLInputElement>(id)!;
-    input.checked = flag.value;
-    input.addEventListener("change", () => {
-      flag.value = input.checked;
-      invalidate();
-    });
+  function togglePause() {
+    walker.stop();
+    walker.paused = !walker.paused;
+    sound.pause(walker.paused);
+    if (walker.paused) menu.showModal();
+    else menu.close();
+    dirty = !walker.paused;
+    last = 0;
   }
-  toggle("#weathering", engine.weathering);
-  toggle("#wet", engine.wet);
-  toggle("#gi", engine.gi);
-  const buttons = document.querySelectorAll("nav button");
-  buttons.forEach((button, i) =>
-    button.addEventListener("click", () => {
-      buttons.forEach((b) =>
-        b.setAttribute("aria-pressed", String(button === b)),
-      );
-      engine.debug.value = i;
-      invalidate();
-    }),
-  );
-  const menu = document.querySelector("select")!;
-  const views = [
-    [2.83, 3.27, 12.41, -2.52, 2.76, -4.4],
-    [-1.56, 2.19, 4.65, -6.8, 1.45, 3.77],
-    [-5.14, 2.75, 8.23, -8.3, 3.58, 5.16],
-    [3.94, 1.42, -3.32, -0.73, 4.26, -14.2],
-  ];
-  function changeView() {
-    const v = views[menu.selectedIndex];
-    controls.enableDamping = false;
-    controls.update();
-    camera.position.fromArray(v);
-    controls.target.fromArray(v, 3);
-    controls.update();
-    controls.enableDamping = true;
-    invalidate();
-  }
-  menu.addEventListener("change", changeView);
-  document.querySelector("#home")!.addEventListener("click", () => {
-    menu.selectedIndex = 0;
-    changeView();
+  $("lamp").onclick = torch;
+  $("pause").onclick = $("resume").onclick = $("close").onclick = togglePause;
+  menu.oncancel = (e) => {
+    e.preventDefault();
+    if (walker.paused) togglePause();
+  };
+  places.forEach((v, i) => {
+    const button = document.createElement("button");
+    button.textContent = v.name;
+    button.onclick = () => {
+      walker.go(i);
+      togglePause();
+    };
+    $("places").append(button);
   });
-  engine.gpu.setAnimationLoop(() => {
-    controls.update();
-    if (!dirty || engine.gpu.getContext().isContextLost()) return;
+  for (const id of ["weathering", "wet", "gi"] as const) {
+    const input = $<HTMLInputElement>(id);
+    input.checked = true;
+    input.onchange = () => {
+      engine[id].value = input.checked;
+      dirty = true;
+    };
+  }
+  const mode = $<HTMLSelectElement>("mode");
+  mode.onchange = () => {
+    engine.debug.value = mode.selectedIndex;
+    dirty = true;
+  };
+  quality.onchange = () => {
+    scale = quality.value === "auto" ? 1 : Number(quality.value);
+    slow = fast = 0;
+    resize();
+  };
+  window.addEventListener("resize", resize);
+  canvas.addEventListener("webglcontextrestored", () => {
+    dirty = true;
+  });
+  document.addEventListener("visibilitychange", () => {
+    walker.stop();
+    sound.pause(document.hidden || walker.paused);
+    last = 0;
+    dirty = true;
+  });
+  resize();
+  let started = false;
+  engine.gpu.setAnimationLoop((now) => {
+    if (
+      document.hidden ||
+      walker.paused ||
+      engine.gpu.getContext().isContextLost()
+    )
+      return;
+    const ms = last ? now - last : 16;
+    last = now;
+    const dt = Math.min(0.1, ms * 0.001);
+    const moving = walker.update(dt);
+    const { x, z } = camera.position;
+    sound.update(x, z);
+    const animated = !still && (z < -15.6 || Math.abs(x) > 11 || z > 16);
+    if (!dirty && !moving && !animated) return;
+    if (!still) {
+      time += dt;
+      if (quality.value === "auto" && !dirty) {
+        slow = ms > 29 ? slow + 1 : 0;
+        fast = ms < 19 ? fast + 1 : 0;
+        if (slow > 11 && scale > 0.57) {
+          scale = Math.max(0.56, scale - 0.13);
+          slow = 0;
+          resize();
+        }
+        if (fast > 120 && scale < 1) {
+          scale = Math.min(1, scale + 0.065);
+          fast = 0;
+          resize();
+        }
+      }
+    }
     dirty = false;
-    const visible = engine.draw(camera);
+    const visible = engine.draw(camera, time);
     stats.textContent = [
       engine.hdr ? "HDR" : "LDR",
       visible + "/" + batch.count + " boxes",
       engine.gpu.info.render.calls + " draws",
-    ].join("  ·  ");
+      canvas.width + "×" + canvas.height,
+    ].join(" · ");
+    if (!started) {
+      started = true;
+      $("loader").hidden = true;
+      if (still) $("hint").hidden = true;
+      else window.setTimeout(() => $("hint").classList.add("gone"), 6200);
+    }
   });
   window.addEventListener("pagehide", (event) => {
     if (event.persisted) return;
     engine.gpu.setAnimationLoop(null);
-    controls.dispose();
+    walker.dispose();
+    sound.dispose();
     engine.dispose();
   });
 }
-start().catch((error) => {
-  stats.textContent = "초기화 실패 · " + error.message;
-  console.error(error);
+start().catch((e) => {
+  $("loader").textContent = "장면 초기화 실패 · " + e.message;
+  console.error(e);
 });

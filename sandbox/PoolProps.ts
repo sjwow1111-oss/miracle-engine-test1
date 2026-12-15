@@ -1,6 +1,7 @@
 import * as T from "three";
 import { Geometry, Point, chrome, iron, ivory, red, timber } from "./Geometry";
-import { hall, ivy } from "./Hall";
+import { ivy } from "./Hall";
+import { rubble, wrecks } from "./Ruin";
 
 function buoy(g: Geometry, at: Point, flat = false) {
   for (let i = 0; i < 8; i++) {
@@ -224,21 +225,13 @@ function tower(g: Geometry) {
 
 function debris(g: Geometry) {
   const rand = g.random;
-  for (let i = 0; i < 920; i++) {
-    const s = rand() > 0.5 ? 1 : -1;
-    const deck = i % 4 === 0;
-    const x = s * (deck ? 7.7 + rand() * 2.4 : 6.72 - rand() ** 3 * 6.6);
-    const z = rand() * 24 - 13;
-    const h = 0.007 + 0.1 * rand() ** 3;
-    const piece = new T.DodecahedronGeometry(1)
-      .scale(0.026 + h * 1.45, h, 0.03 + h * 0.8)
-      .rotateY(rand() * 6);
-    g.add(
-      piece,
-      [x, (deck ? 2 : 0) + h * 0.82, z],
-      [0x613f32, 0x816d50, 0x3f3932, 0xb6afa1, 0x466861][i % 5],
-    );
+  for (let i = 0; i < 950; i++) {
+    const s = i % 2 ? 1 : -1,
+      deck = i % 5 === 0;
+    const x = s * (deck ? 7.56 + rand() * 2.33 : 6.72 - rand() ** 3 * 6.6);
+    rubble(g, x, deck ? 2 : 0, rand() * 23.6 - 13, 0.012 + rand() ** 3 * 0.107);
   }
+  wrecks(g);
   for (let i = 0; i < 47; i++) {
     const s = i % 2 ? 1 : -1,
       x = s * (4.6 + rand() * 1.7),
@@ -253,9 +246,9 @@ function debris(g: Geometry) {
   }
   for (const [x, y, z] of [
     [-5.8, 0, 4],
-    [-8.46, 2, 9],
+    [-9.68, 2, 11.1],
     [5.74, 0, -5],
-    [8.8, 2, 5],
+    [9.38, 2, 4.54],
   ]) {
     for (let i = 0; i < 3; i++) {
       const h = 0.26 + rand() * 0.15,
@@ -297,14 +290,13 @@ function debris(g: Geometry) {
 
 export function poolProps() {
   const g = new Geometry();
-  hall(g);
   endWall(g);
   tower(g);
   station(g, 5.35);
   for (const s of [-1, 1]) {
     for (const z of [-7, 2.4, 10]) ladder(g, s, z);
     for (const z of [-10, 1, 8]) marker(g, s, z);
-    for (const z of [-10, -2, 8]) bench(g, 9.65 * s, z);
+    for (const z of [-10, -2, s < 0 ? 8.97 : 8]) bench(g, 9.65 * s, z);
     for (const z of [-12, -4, 4, 11]) {
       g.rod([6.95 * s, 0.49, z], [6.89 * s, 0.49, z], 0.162, 0x262423, 6);
       g.add(

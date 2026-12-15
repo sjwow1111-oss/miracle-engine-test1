@@ -15,12 +15,14 @@ export class Geometry {
   private colors: number[] = [];
   private kinds: number[] = [];
   private indices: number[] = [];
-  private seed = 8324;
+  private uvs: number[] = [];
+  constructor(private seed = 8324) {}
   random = () => (this.seed = (this.seed * 16807) % 2147483647) / 2147483647;
   add(g: T.BufferGeometry, at: Point, hex: number, kind = 6, rough = 0.72) {
     const c = new T.Color(hex),
       pos = g.getAttribute("position"),
       n = g.getAttribute("normal");
+    const uv = g.getAttribute("uv");
     const start = this.kinds.length;
     for (let i = 0; i < pos.count; i++) {
       this.positions.push(
@@ -28,9 +30,19 @@ export class Geometry {
         pos.getY(i) + at[1],
         pos.getZ(i) + at[2],
       );
-      this.normals.push(n.getX(i), n.getY(i), n.getZ(i));
-      this.colors.push(c.r, c.g, c.b, rough);
+      this.normals.push(
+        Math.round(n.getX(i) * 32767),
+        Math.round(n.getY(i) * 32767),
+        Math.round(n.getZ(i) * 32767),
+      );
+      this.colors.push(
+        Math.round(c.r * 65535),
+        Math.round(c.g * 65535),
+        Math.round(c.b * 65535),
+        Math.round(rough * 65535),
+      );
       this.kinds.push(kind);
+      this.uvs.push(uv?.getX(i) ?? 0, uv?.getY(i) ?? 0);
     }
     for (let i = 0; i < (g.index?.count ?? pos.count); i++)
       this.indices.push(start + (g.index?.getX(i) ?? i));
@@ -67,11 +79,17 @@ export class Geometry {
   }
   finish() {
     const g = new T.BufferGeometry();
+    // Keep world positions and arbitrary UVs at full precision. Normalized
+    // fixed-point attributes preserve dark linear colors in half the bytes.
     g.setIndex(this.indices);
     g.setAttribute("position", new T.Float32BufferAttribute(this.positions, 3));
-    g.setAttribute("normal", new T.Float32BufferAttribute(this.normals, 3));
-    g.setAttribute("surface", new T.Float32BufferAttribute(this.colors, 4));
-    g.setAttribute("kind", new T.Float32BufferAttribute(this.kinds, 1));
+    g.setAttribute("normal", new T.Int16BufferAttribute(this.normals, 3, true));
+    g.setAttribute(
+      "surface",
+      new T.Uint16BufferAttribute(this.colors, 4, true),
+    );
+    g.setAttribute("kind", new T.Uint8BufferAttribute(this.kinds, 1));
+    g.setAttribute("uv", new T.Float32BufferAttribute(this.uvs, 2));
     g.computeBoundingSphere();
     return g;
   }

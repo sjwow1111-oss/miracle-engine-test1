@@ -1,6 +1,6 @@
 flat in int category;
 in vec3 local, halfSize;
-uniform sampler2D noiseMap;
+uniform sampler2D noiseMap, paintMap, leafMap;
 uniform bool weathering;
 
 struct Surface {
@@ -16,6 +16,57 @@ vec4 grain(vec2 p) {
 Surface surfaceAt(vec3 p, vec3 face, vec4 base) {
   face = normalize(face);
   Surface s = Surface(base.rgb,face,base.a);
+  if(category==9){
+    vec4 mark=texture(paintMap,local.xy);
+    float chip=grain(p.xy*35.+p.zy*23.).r;
+    if(mark.a<.42||chip<.025) discard;
+    s.albedo=mark.rgb*(.55+.55*chip);
+    return s;
+  }
+  if(category==11){
+    vec4 leaf=texture(leafMap,local.xy);
+    if(leaf.a<.26)discard;
+    s.albedo*=.16+leaf.g*leaf.g*1.42;
+    s.normal=vec3(0.,1.,0.);
+    return s;
+  }
+  if(category==10){
+    vec2 uv=p.xz;
+    vec4 grit=grain(uv*65.);
+    float sand=grain(uv*2.).x*.38+grain(uv*17.).y*.34+grit.z*.28;
+    float lush=grain(uv*.52).x*.62+grain(uv*4.).b*.38;
+    float track=abs(uv.x+.12*sin(uv.y*.42)+.047*sin(uv.y*1.11)+.18*(sand-.5));
+    float lane=1.-smoothstep(.92,1.59,track+(.5-lush)*1.22+(.5-sand)*.7);
+    lane=max(lane,1.-smoothstep(.45,1.,abs(uv.y+36.29)));
+    lane=max(lane,1.-smoothstep(1.74,3.44,abs(uv.y+25.46)));
+    float ruts=1.-smoothstep(.12,.35,abs(track-.676));
+    vec3 earth=mix(vec3(.17,.112,.049),vec3(.43,.3,.166),ruts);
+    earth=mix(earth,vec3(.093,.104,.032),smoothstep(.54,.71,lush+.08*sand)*(1.-ruts));
+    vec3 meadow=mix(vec3(.028,.051,.015),vec3(.295,.277,.082),smoothstep(.32,.77,lush));
+    s.albedo=mix(meadow,earth,lane)*(.14+1.6*sand)*(.58+.75*grit.a);
+    s.normal=normalize(face+vec3(.49*(sand-.5)+.24*(grit.r-.5),0.,.32*(grit.g-.5)));
+    return s;
+  }
+  if(category==14){
+    // Tufts thicken above each root. Darken the ground underneath the rice
+    // without rebuilding a full directional shadow atlas on every gust.
+    vec2 uv=p.xz;
+    float clod=grain(uv*18.).g*.57+grain(uv*51.).a*.43;
+    s.albedo*=.088+.43*clod*clod;
+    s.normal=normalize(face+.28*(grain(uv*32.).rgb-.5));
+    return s;
+  }
+  if(category==12){
+    vec2 thread=abs(fract(p.xy*6.+p.zz*.67)-.5);
+    s.albedo*=mix(.38,1.,smoothstep(.08,.13,min(thread.x,thread.y)));
+  }
+  if(category==7){
+    vec2 uv=vec2(p.x+.51*p.y,p.z-.7*p.y);
+    float strata=grain(uv*18.).r*.32+grain(uv*66.).a*.4+grain(uv*168.).b*.28;
+    s.albedo*=.29+1.24*strata;
+    s.normal=normalize(face+(grain(uv*88.).rgb-.5)*.36);
+    return s;
+  }
   if(!weathering || category==0) return s;
 
   if(category>=4){

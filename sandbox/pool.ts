@@ -64,7 +64,12 @@ export function pool() {
   for (const s of [-1, 1]) {
     box(s * 9, 1, 0, 4, 2, 32, stone);
     box(0, 1, s * 15, 14, 2, 2, stone);
-    box(0, 7, s * 16, 22, 10, 0.4, 0x796e5e);
+    if (s === 1) box(0, 7, 16, 22, 10, 0.4, 0x796e5e);
+    else {
+      box(0, 8.3, -16, 22, 7.4, 0.4, 0x796e5e);
+      box(0, 3.3, -16, 14.6, 2.6, 0.4, 0x796e5e);
+      for (const x of [-10, 10]) box(x, 3.3, -16, 2, 2.6, 0.4, 0x796e5e);
+    }
     box(s * 11, 3, 0, 0.4, 2, 32, stone);
     box(s * 11, 10, 0, 0.4, 2, 32, stone);
     for (let i = 0; i < 56; i++)
@@ -87,7 +92,10 @@ export function pool() {
   }
   box(0, 11.2, 0, 23, 0.5, 33, 0x726958);
   for (let z = -16; z <= 16; z += 4) box(0, 10.55, z, 22, 0.8, 0.45, iron);
-  for (let i = 0; i < 5; i++)
-    box(0, 1.35 - i * 0.3, 13.6 - i * 0.55, 14, 0.3, 0.55, stone);
+  for (let i = 0; i < 7; i++) {
+    const h = (7 - i) * 0.25;
+    box(0, h / 2, 13.775 - i * 0.45, 14, h, 0.45, stone);
+    box(0, h + 0.003, 13.59 - i * 0.45, 14, 0.009, 0.075, teal);
+  }
   return records;
 }

@@ -1,0 +1,54 @@
+precision highp float;
+in vec3 world, N;
+in vec4 material;
+uniform vec3 cameraPosition, sun;
+uniform mat4 lightVP;
+uniform sampler2D shadowMap;
+uniform int debugView;
+out vec4 result;
+
+float visibility(vec3 p, float bias){
+  vec3 uv = (lightVP * vec4(p,1.)).xyz * .5 + .5;
+  if(any(greaterThan(abs(uv-.5),vec3(.5)))) return 1.;
+  return step(uv.z-bias,texture(shadowMap,uv.xy).x);
+}
+
+float shadow(vec3 p){
+  vec2 texel = 1./vec2(textureSize(shadowMap,0));
+  vec3 uv = (lightVP * vec4(p+N*.023,1.)).xyz * .5 + .5;
+  float sum = 0.;
+  for(int i=-1;i<=1;i++) for(int j=-1;j<=1;j++)
+    sum += step(uv.z-.00045,texture(shadowMap,uv.xy+texel*vec2(i,j)).x);
+  return sum/9.;
+}
+
+// Dielectric GGX with Schlick Fresnel and height-correlated Smith visibility.
+vec3 brdf(vec3 albedo, float roughness, vec3 V, float nl){
+  vec3 H = normalize(V+sun);
+  float nv = max(dot(N,V),.001), nh = max(dot(N,H),0.);
+  float a2 = pow(max(roughness,.12),4.);
+  float d = nh*nh*(a2-1.)+1.;
+  float D = a2/(3.141593*d*d);
+  float G = .5/max(nl*sqrt(nv*nv*(1.-a2)+a2)+nv*sqrt(nl*nl*(1.-a2)+a2),.0001);
+  float F = .04+.96*pow(1.-clamp(dot(V,H),0.,1.),5.);
+  return albedo*(1.-F)/3.141593 + D*G*F;
+}
+
+void main(){
+  vec3 V = normalize(cameraPosition-world);
+  float nl = max(dot(N,sun),0.);
+  float lit = nl>0. ? shadow(world) : 0.;
+  vec3 sky = mix(vec3(.085,.073,.06),vec3(.33,.45,.6),N.y*.5+.5);
+  vec3 color = sky*material.rgb;
+  if(lit>0.) color += brdf(material.rgb,material.a,V,nl)*vec3(6.,4.9,3.3)*nl*lit;
+  float distanceToEye = length(cameraPosition-world);
+  float transmittance = exp(-.013*distanceToEye);
+  float shafts = 0.;
+  float jitter = fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
+  for(int i=0;i<20;i++)
+    shafts += visibility(mix(cameraPosition,world,(float(i)+jitter)*.05),.0001);
+  color = mix(vec3(.105,.14,.19)+shafts*.05*vec3(.95,.72,.44),color,transmittance);
+  if(debugView==1) color = N*.5+.5;
+  if(debugView==2) color = vec3(lit);
+  result=vec4(color,1.);
+}

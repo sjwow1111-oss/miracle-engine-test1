@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ko">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <link rel="icon" href="data:," />
+  <title>Miracle Engine · Pool study</title>
+  <style>
+    body {
+      margin: 0;
+      background: #182121;
+      color: white;
+      font: 14px system-ui;
+    }
+    canvas {
+      width: 100vw;
+      height: 100dvh;
+      display: block;
+    }
+    header,
+    footer {
+      position: fixed;
+      left: 0;
+      right: 0;
+      padding: 24px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      background: linear-gradient(#091419bd, transparent);
+      pointer-events: none;
+    }
+    header {
+      top: 0;
+    }
+    footer {
+      bottom: 0;
+      background: linear-gradient(transparent, #091419cf);
+    }
+    strong {
+      letter-spacing: 3px;
+    }
+    small {
+      font: 12px monospace;
+      margin-left: auto;
+    }
+    button {
+      pointer-events: auto;
+      border: 1px solid #fff6;
+      background: #152526b0;
+      color: white;
+      padding: 9px 13px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    button[aria-pressed="true"] {
+      background: #bbf3dd;
+      color: #11342a;
+    }
+    nav {
+      display: flex;
+      gap: 6px;
+    }
+    span {
+      font-size: 12px;
+    }
+  </style>
+  <canvas></canvas>
+  <header>
+    <strong>MIRACLE</strong> Pool study / 01 <small>Loading WASM…</small>
+  </header>
+  <footer>
+    <nav>
+      <button aria-pressed="true">조명</button><button>법선</button
+      ><button>그림자</button>
+    </nav>
+    <button id="home">시점 초기화</button
+    ><span>드래그 회전 · 우클릭 이동 · 휠 확대</span>
+  </footer>
+  <script type="module" src="/sandbox/main.ts"></script>
+</html>

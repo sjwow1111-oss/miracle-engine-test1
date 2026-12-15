@@ -1,0 +1,69 @@
+import { PerspectiveCamera } from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { Renderer } from "../engine/Renderer";
+import { Batch } from "../engine/Batch";
+import { pool } from "./pool";
+
+const stats = document.querySelector("small")!;
+async function start() {
+  const canvas = document.querySelector("canvas")!;
+  const batch = await Batch.create(pool());
+  const engine = new Renderer(canvas, batch);
+  const camera = new PerspectiveCamera(64, 1, 0.08, 120);
+  camera.position.set(-3.8, 3.45, 11.7);
+  const controls = new OrbitControls(camera, canvas);
+  controls.target.set(1.6, 1.65, -5);
+  controls.maxDistance = 30;
+  controls.minDistance = 0.5;
+  controls.enableDamping = true;
+  controls.update();
+  controls.saveState();
+  let dirty = true;
+  function invalidate() {
+    dirty = true;
+  }
+  controls.addEventListener("change", invalidate);
+  function resize() {
+    camera.aspect = canvas.clientWidth / Math.max(canvas.clientHeight, 1);
+    camera.updateProjectionMatrix();
+    engine.resize(canvas.clientWidth, canvas.clientHeight);
+    invalidate();
+  }
+  resize();
+  window.addEventListener("resize", resize);
+  canvas.addEventListener("webglcontextrestored", invalidate);
+  const buttons = document.querySelectorAll("nav button");
+  buttons.forEach((button, i) =>
+    button.addEventListener("click", () => {
+      buttons.forEach((b) =>
+        b.setAttribute("aria-pressed", String(button === b)),
+      );
+      engine.debug.value = i;
+      invalidate();
+    }),
+  );
+  document
+    .querySelector("#home")!
+    .addEventListener("click", () => controls.reset());
+  engine.gpu.setAnimationLoop(() => {
+    controls.update();
+    if (!dirty || engine.gpu.getContext().isContextLost()) return;
+    dirty = false;
+    const visible = engine.draw(camera);
+    stats.textContent = [
+      engine.hdr ? "HDR" : "LDR",
+      visible + "/" + batch.count + " visible",
+      engine.gpu.info.render.calls + " draws",
+    ].join("  ·  ");
+  });
+  window.addEventListener("pagehide", (event) => {
+    if (event.persisted) return;
+    engine.gpu.setAnimationLoop(null);
+    controls.dispose();
+    engine.dispose();
+  });
+}
+start().catch((error) => {
+  stats.textContent = "초기화 실패 · " + error.message;
+  console.error(error);
+});

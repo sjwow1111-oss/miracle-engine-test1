@@ -1,0 +1,20 @@
+{
+  "name": "miracle-engine",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "native": "node scripts/native.mjs",
+    "dev": "npm run native && vite",
+    "test": "npm run native && node --test tests/*.test.mjs",
+    "build": "npm run native && tsc --noEmit && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.180.0",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.8"
+  }
+}

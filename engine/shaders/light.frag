@@ -3,7 +3,7 @@ in vec3 world, N;
 in vec4 material;
 uniform vec3 cameraPosition, sun;
 uniform mat4 lightVP;
-uniform sampler2D shadowMap;
+uniform highp sampler2D shadowMap;
 uniform int debugView;
 out vec4 result;
 uniform bool mirrorPass, wet;
@@ -11,11 +11,8 @@ uniform sampler2D reflected;
 uniform vec2 resolution;
 // SURFACE
 
-float wetness(vec2 p){
-  float water = .51*grain(p*.39).b+.28*grain(p*1.15).a
-               +.15*grain(p*3.8).r+.06*grain(p*18.).g;
-  return smoothstep(.43,.54,water);
-}
+uniform sampler2D atlas;
+uniform bool gi;
 
 float visibility(vec3 p, float bias){
   vec3 uv = (lightVP * vec4(p,1.)).xyz * .5 + .5;
@@ -57,15 +54,23 @@ void main(){
   }
   float nl = max(dot(s.normal,sun),0.);
   float lit = dot(N,sun)>0. ? shadow(world) : 0.;
-  vec3 sky = mix(vec3(.085,.073,.06),vec3(.33,.45,.6),N.y*.5+.5);
-  vec3 color = sky*s.albedo;
-  if(lit>0.) color += brdf(s.normal,s.albedo,s.roughness,V,nl)*vec3(6.,4.9,3.3)*nl*lit;
+  vec3 sky = mix(vec3(.035,.034,.032),vec3(.21,.29,.41),N.y*.5+.5);
+  vec3 bounce = gi ? bounceAt(atlas,world,N)*s.albedo : vec3(0.);
+  if(debugView!=0){
+    // Amplify only the isolated bounce view to reveal dim contributions.
+    vec3 view = debugView==1 ? s.normal*.5+.5 : vec3(lit);
+    if(debugView==3) view = clamp(4.*sqrt(max(vec3(0.),bounce)),0.,1.);
+    result = vec4(view,1.);
+    return;
+  }
+  vec3 color = sky*s.albedo+bounce;
+  if(lit>0.) color += brdf(s.normal,s.albedo,s.roughness,V,nl)*radiance*nl*lit;
   // Skip fog in the virtual view. The main pass applies fog up to the water.
   if(mirrorPass){
     result = vec4(color,1.);
     return;
   }
-  if(film>0. && debugView==0){
+  if(film>0.){
     vec2 uv = gl_FragCoord.xy/resolution;
     uv.y = 1.-uv.y;
     uv += .003*(grain(world.xz*9.).rg-.5);
@@ -79,7 +84,5 @@ void main(){
   for(int i=0;i<20;i++)
     shafts += visibility(mix(cameraPosition,world,(float(i)+jitter)*.05),.0001);
   color = mix(vec3(.105,.14,.19)+shafts*.05*vec3(.95,.72,.44),color,transmittance);
-  if(debugView==1) color = s.normal*.5+.5;
-  if(debugView==2) color = vec3(lit);
   result=vec4(color,1.);
 }

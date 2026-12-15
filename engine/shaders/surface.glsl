@@ -48,3 +48,9 @@ Surface surfaceAt(vec3 p, vec3 face, vec4 base) {
   s.normal = normalize(face+slope.x*u+slope.y*v);
   return s;
 }
+
+float wetness(vec2 p){
+  float water = .51*grain(p*.39).b+.28*grain(p*1.15).a
+               +.15*grain(p*3.8).r+.06*grain(p*18.).g;
+  return smoothstep(.43,.54,water);
+}

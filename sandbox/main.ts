@@ -32,13 +32,17 @@ async function start() {
   resize();
   window.addEventListener("resize", resize);
   canvas.addEventListener("webglcontextrestored", invalidate);
-  function toggle(id:string, flag:{value:boolean}) {
-    const input=document.querySelector<HTMLInputElement>(id)!;
-    input.checked=flag.value;
-    input.addEventListener("change",()=>{flag.value=input.checked;invalidate()});
+  function toggle(id: string, flag: { value: boolean }) {
+    const input = document.querySelector<HTMLInputElement>(id)!;
+    input.checked = flag.value;
+    input.addEventListener("change", () => {
+      flag.value = input.checked;
+      invalidate();
+    });
   }
   toggle("#weathering", engine.weathering);
-  toggle("#wet",engine.wet);
+  toggle("#wet", engine.wet);
+  toggle("#gi", engine.gi);
   const buttons = document.querySelectorAll("nav button");
   buttons.forEach((button, i) =>
     button.addEventListener("click", () => {

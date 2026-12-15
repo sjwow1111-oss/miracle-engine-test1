@@ -56,7 +56,60 @@
       background: #bbf3dd;
       color: #11342a;
     }
-    label {pointer-events:auto;cursor:pointer} input {accent-color:#bbf3dd}
+    .features,
+    nav {
+      background: #0b1e21de;
+      padding: 4px;
+      border-radius: 10px;
+      display: flex;
+      gap: 4px;
+    }
+    label {
+      pointer-events: auto;
+      cursor: pointer;
+      padding: 6px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    input {
+      accent-color: #bbf3dd;
+      margin: 0;
+    }
+    nav button {
+      background: transparent;
+      border-color: transparent;
+    }
+    footer {
+      gap: 10px;
+    }
+    @media (max-width: 950px) {
+      span {
+        display: none;
+      }
+    }
+    @media (max-width: 720px) {
+      header,
+      footer {
+        padding: 12px;
+        gap: 8px;
+      }
+      small {
+        font-size: 10px;
+      }
+      button {
+        padding: 7px 6px;
+        font-size: 12px;
+      }
+      label {
+        font-size: 12px;
+      }
+      nav {
+        order: 3;
+        max-width: 100%;
+        flex-wrap: wrap;
+      }
+    }
     nav {
       display: flex;
       gap: 6px;
@@ -67,14 +120,17 @@
   </style>
   <canvas></canvas>
   <header>
-    <strong>MIRACLE</strong> Pool study / 01 <small>Loading WASM…</small>
+    <strong>MIRACLE</strong> Pool study / 02 <small>Loading WASM…</small>
   </header>
   <footer>
-    <label><input id="weathering" type="checkbox" checked /> 재질</label>
-    <label><input id="wet" type="checkbox" checked /> 젖은 바닥</label>
-    <nav>
+    <div class="features">
+      <label><input id="weathering" type="checkbox" checked /> 재질</label>
+      <label><input id="wet" type="checkbox" checked /> 젖은 바닥</label>
+      <label><input id="gi" type="checkbox" checked /> 간접광</label>
+    </div>
+    <nav aria-label="렌더링 보기">
       <button aria-pressed="true">조명</button><button>법선</button
-      ><button>그림자</button>
+      ><button>그림자</button><button>간접광 보기</button>
     </nav>
     <button id="home">시점 초기화</button
     ><span>드래그 회전 · 우클릭 이동 · 휠 확대</span>

@@ -38,6 +38,7 @@ async function start() {
     input.addEventListener("change",()=>{flag.value=input.checked;invalidate()});
   }
   toggle("#weathering", engine.weathering);
+  toggle("#wet",engine.wet);
   const buttons = document.querySelectorAll("nav button");
   buttons.forEach((button, i) =>
     button.addEventListener("click", () => {

@@ -1,4 +1,4 @@
 interface:
   display_name: "Miracle Graphics"
-  short_description: "솔내의 빛과 재질을 활용한 사실적인 웹 3D 공간 제작과 성능 점검"
-  default_prompt: "$miracle-graphics 솔내의 오후처럼 직접 걸어 다닐 수 있는 사실적인 3D 공간을 만들고 실내외 조명과 터치 조작을 검증해줘."
+  short_description: "게임 엔진 없이 웹에서 사실적인 3D 장면과 실시간 조명 구현"
+  default_prompt: "$miracle-graphics 요청한 피사체와 장치에 맞춰 사실적인 웹 3D 장면을 구현하고 조명과 프레임 성능을 검증해줘."
